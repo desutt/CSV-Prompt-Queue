@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CSV Prompt Queue</title>
+  <style>
+    :root { color-scheme: dark; --paper:#f4f0e7; --rainbow:linear-gradient(105deg,#ff3438,#ff9b22,#f6ff3d,#20f4a7,#28c9ff,#694dff,#ed49ec,#ff3438); }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:#090910; color:var(--paper); font:13px/1.35 Arial,sans-serif; }
+    button,input,select { font:inherit; }
+    button { color:inherit; cursor:pointer; }
+    .panel { position:relative; isolation:isolate; display:flex; flex-direction:column; min-height:100vh; padding:17px 16px 13px; overflow:hidden;
+      background:radial-gradient(ellipse at 50% 3%,rgba(114,68,230,.32),transparent 32%),radial-gradient(ellipse at 100% 39%,rgba(12,181,180,.16),transparent 33%),linear-gradient(180deg,#0d0c16,#090910 72%,#11101b); }
+    .panel::before { content:""; position:absolute; z-index:-1; top:115px; right:-100px; width:265px; height:265px; border-radius:50%; background:conic-gradient(#ff3357,#ffa727,#efff47,#20f6b4,#16baff,#7455ff,#f64adf,#ff3357); filter:blur(45px); opacity:.16; animation:hue 16s linear infinite; }
+    .panel::after { content:""; position:absolute; z-index:-1; inset:0; opacity:.1; pointer-events:none; background-image:radial-gradient(#ffffff .7px,transparent .7px); background-size:7px 7px; mask-image:linear-gradient(180deg,black,transparent 42%); }
+    @keyframes hue { to { transform:rotate(360deg); filter:hue-rotate(360deg) blur(45px); } }
+    @keyframes pulse { 50% { opacity:.45; transform:scale(.8); } }
+    @keyframes hueCycle { from { filter:hue-rotate(0deg); } to { filter:hue-rotate(360deg); } }
+    @keyframes titleCycle {
+      from { filter:drop-shadow(0 0 9px rgba(185,100,255,.3)) hue-rotate(0deg); }
+      to { filter:drop-shadow(0 0 9px rgba(185,100,255,.3)) hue-rotate(360deg); }
+    }
+    @keyframes overlayCycle { from { filter:hue-rotate(0deg); } to { filter:hue-rotate(360deg); } }
+    @keyframes sweep {
+      0%,100% { transform:translateX(0) rotate(24deg); opacity:0; }
+      5% { opacity:.8; }
+      24% { transform:translateX(600%) rotate(24deg); opacity:0; }
+    }
+    @keyframes bob { 50% { transform:translateY(-3px); } }
+    .topline { display:flex; justify-content:space-between; align-items:center; gap:7px; margin-bottom:17px; color:#b7b2c8; font-size:8px; letter-spacing:1.2px; text-transform:uppercase; }
+    .top-tools { display:flex; align-items:center; gap:8px; }
+    .language-switch { display:flex; padding:2px; border:1px solid #ffffff38; border-radius:5px; background:#ffffff08; }
+    .language-switch button { min-width:24px; padding:3px 4px; border:0; border-radius:3px; background:transparent; color:#aaa5b9; font-size:8px; font-weight:800; letter-spacing:.4px; }
+    .language-switch button.active { background:#ffffff1b; color:#fff; }
+    .online { display:flex; align-items:center; gap:6px; }
+    .dot { width:6px; height:6px; border-radius:50%; background:#ffcf57; box-shadow:0 0 9px #ffcf57; }
+    .dot.working { background:#55eaff; box-shadow:0 0 9px #55eaff; animation:pulse .8s ease-in-out infinite; }
+    .dot.finished { background:#52ffc4; box-shadow:0 0 9px #52ffc4; }
+    .header { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:16px; }
+    h1 { margin:0; font-size:clamp(22px,7vw,29px); line-height:.9; font-weight:1000; letter-spacing:-1.8px; text-transform:uppercase; }
+    .title-gradient { color:transparent; background:var(--rainbow); background-size:230% auto; background-clip:text; -webkit-background-clip:text; animation:titleCycle 12s linear infinite; filter:drop-shadow(0 0 9px #b964ff4d); }
+    .help { position:relative; z-index:2; pointer-events:auto; width:33px; height:33px; display:grid; place-items:center; border:1px solid #ffffff8c; border-radius:50%; background:linear-gradient(145deg,#ffffff38,#643cb333); box-shadow:0 0 13px #be6eff38,inset 0 1px 0 #ffffff55; font-size:14px; font-weight:900; }
+    .section { margin-bottom:13px; }
+    .section-title { display:flex; align-items:center; gap:7px; margin-bottom:7px; color:#e5e0ef; font-size:9px; letter-spacing:1.6px; text-transform:uppercase; }
+    .section-title b { color:#ff83e9; font:12px/1 Arial,sans-serif; text-shadow:0 0 8px #ff54e4; }
+    .select-wrap { position:relative; }
+    select,input[type="text"] { width:100%; padding:9px 32px 9px 10px; border:1px solid #ffffff47; border-radius:6px; outline:none; background:linear-gradient(110deg,#ffffff1a,#5f4b8c1f); color:var(--paper); box-shadow:inset 0 1px 0 #ffffff12; font-size:10px; }
+    select option { background:#171521; color:white; }
+    .modes { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .mode { position:relative; min-height:66px; padding:8px; overflow:hidden; text-align:left; border:1px solid #ffffff3b; border-radius:7px; background:#ffffff0b; transition:.2s ease; }
+    .mode::after { content:""; position:absolute; width:53px; height:53px; right:-20px; bottom:-25px; border:1px solid #ffffff2b; border-radius:50%; box-shadow:0 0 0 6px #ffffff08,0 0 0 13px #ffffff06; }
+    .mode.active { border-color:transparent; background:linear-gradient(#11101a,#11101a) padding-box,var(--rainbow) border-box; box-shadow:0 0 13px #db49ff26,inset 0 0 20px #4db9ff14; }
+    .mode.active::before { content:""; position:absolute; inset:0; opacity:.1; background:var(--rainbow); animation:overlayCycle 10s linear infinite; }
+    .mode .icon { position:relative; display:block; margin-bottom:4px; color:#a6fff0; font-size:16px; text-shadow:0 0 10px #5fffe4; animation:bob 2.5s ease-in-out infinite; }
+    .mode strong { position:relative; display:block; font-size:9px; }
+    .mode small { position:relative; color:#aaa5b9; font:9px Arial,sans-serif; }
+    .drop { min-height:88px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:9px; border:1px dashed #84ffe6a6; border-radius:8px; background:linear-gradient(135deg,#18eec610,transparent 45%,#f441f217),#ffffff06; text-align:center; cursor:pointer; transition:.2s ease; }
+    .drop:hover,.drop.dragover { box-shadow:inset 0 0 24px #37f4e51f,0 0 12px #41e7ff35; }
+    .upload-icon { width:25px; height:25px; display:grid; place-items:center; margin-bottom:5px; border:1px solid #c7fff2; border-radius:7px; background:linear-gradient(135deg,#4bfad0,#8556ee 70%,#e94ce6); color:#090910; font-size:16px; font-weight:1000; box-shadow:0 0 12px #67ffdf55; animation:bob 2s ease-in-out infinite; }
+    .drop strong { max-width:100%; overflow:hidden; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+    .drop span { margin-top:3px; color:#aaa6b9; font:9px Arial,sans-serif; }
+    .filetypes { display:flex; gap:5px; margin-top:6px; }
+    .filetypes i { padding:2px 5px; border:1px solid #ffffff2b; border-radius:3px; color:#d0cadd; font:8px Arial,sans-serif; letter-spacing:.6px; font-style:normal; }
+    .file-meta { margin-top:6px; color:#8effd8; font:9px Arial,sans-serif; }
+    .save-box { padding:9px 10px; border:1px solid #ffffff33; border-radius:7px; background:linear-gradient(120deg,#ffffff10,#39305614); }
+    .radio-row { display:flex; align-items:flex-start; gap:8px; padding:2px 0 8px; cursor:pointer; }
+    .radio-row + .radio-row { padding-top:8px; border-top:1px solid #ffffff1f; }
+    .radio-row input { margin:2px 0 0; accent-color:#ff73e7; }
+    .radio-copy { flex:1; }
+    .radio-copy strong { display:block; font-size:9px; }
+    .radio-copy small { display:block; margin-top:2px; color:#aaa5b9; font:9px Arial,sans-serif; }
+    .column-select { display:block; margin:6px 0 0 19px; }
+    .column-select select { padding:6px 28px 6px 8px; font-size:9px; }
+    .folder-input { display:block; margin:6px 0 0 19px; }
+    .folder-input input { padding:6px 8px; font-size:9px; }
+    .run { position:relative; width:100%; min-height:49px; display:flex; align-items:center; justify-content:center; gap:9px; margin:3px 0 11px; overflow:hidden; border:1px solid #ffffffb8; border-radius:7px; background:linear-gradient(105deg,#f8ff46,#66f6d0,#55d9ff,#d875ff,#ff85cc); color:#241039; box-shadow:0 0 18px #f15de044,inset 0 1px 0 #ffffffbb; transition:transform .15s; font-family:"Trebuchet MS","Arial Black",Arial,sans-serif; font-size:17px; font-weight:1000; letter-spacing:3px; font-stretch:expanded; text-transform:uppercase; }
+    .run:hover { transform:translateY(-2px); }
+    .run::before { content:""; position:absolute; z-index:0; inset:0; border-radius:inherit; background:var(--rainbow); opacity:.14; animation:overlayCycle 14s linear infinite; pointer-events:none; }
+    .run::after { content:""; position:absolute; z-index:1; top:-18px; left:-35%; width:25%; height:80px; transform:rotate(24deg); background:#ffffff75; filter:blur(8px); opacity:0; animation:sweep 5s ease-in-out infinite; pointer-events:none; }
+    .run > * { position:relative; z-index:2; }
+    .run:disabled { opacity:.6; cursor:wait; }
+    .queue-controls { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:-3px 0 10px; }
+    .queue-controls[hidden] { display:none !important; }
+    .queue-control { min-height:35px; border:1px solid #ffffff3d; border-radius:6px; background:linear-gradient(110deg,#ffffff12,#ffffff05); color:#eeeaf5; font-size:10px; font-weight:800; letter-spacing:1px; text-transform:uppercase; box-shadow:inset 0 1px 0 #ffffff16; transition:transform .16s ease,box-shadow .2s ease,border-color .2s ease; }
+    .queue-control:hover { transform:translateY(-1px); box-shadow:0 0 12px #ffffff1c,inset 0 1px 0 #ffffff22; }
+    .queue-control.pause { border-color:#5fffe366; color:#8fffe8; box-shadow:0 0 12px #37f4e51a,inset 0 1px 0 #ffffff16; }
+    .queue-control.stop { border-color:#ff6bba66; color:#ff91c8; box-shadow:0 0 12px #ff4aaa1a,inset 0 1px 0 #ffffff16; }
+    .queue-control:disabled { opacity:.45; cursor:wait; transform:none; }
+    .queue-status { padding:10px; margin-bottom:12px; border:1px solid #ffffff2b; border-radius:7px; background:linear-gradient(110deg,#ffffff0b,#6b4e9b16); }
+    .status-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+    .status-label { color:#dcd6eb; font-size:8px; font-weight:800; letter-spacing:1.4px; text-transform:uppercase; }
+    .status-state { color:#ffcf57; font:9px Arial,sans-serif; }
+    .status-state.working { color:#55eaff; }
+    .status-state.paused { color:#8fffe8; }
+    .status-state.stopping { color:#ff91c8; }
+    .status-state.finished { color:#8effd8; }
+    .status-state.error { color:#ff718b; }
+    .progress-track { height:7px; overflow:hidden; border:1px solid #ffffff26; border-radius:99px; background:#ffffff0d; }
+    .progress-fill { width:0%; height:100%; border-radius:99px; background:var(--rainbow); box-shadow:0 0 9px #7df8ff80; transition:width .35s ease; animation:overlayCycle 12s linear infinite; }
+    .status-meta { display:flex; justify-content:space-between; margin-top:6px; color:#aaa5b9; font:8px Arial,sans-serif; }
+    .status-detail { margin-top:7px; color:#aaa5b9; font:9px/1.4 Arial,sans-serif; overflow-wrap:anywhere; }
+    footer { margin-top:auto; padding-top:9px; border-top:1px solid #ffffff29; display:flex; justify-content:space-between; align-items:center; }
+    .about { position:relative; z-index:2; pointer-events:auto; padding:0; border:0; background:transparent; color:#e5dfed; font-size:9px; letter-spacing:1.1px; text-transform:uppercase; }
+    .about span { color:#ff6ee3; }
+    dialog.modal { width:calc(100% - 32px); max-width:380px; max-height:90vh; overflow:auto; margin:auto; padding:15px; color:var(--paper); border:1px solid transparent; border-radius:8px; background:linear-gradient(#14131e,#14131e) padding-box,var(--rainbow) border-box; box-shadow:0 0 24px #b647ff55; }
+    dialog.modal::backdrop { background:#05050bdb; backdrop-filter:blur(5px); }
+    .modal-head { display:flex; align-items:center; justify-content:space-between; }
+    .modal h2 { margin:0; font-size:13px; letter-spacing:1px; text-transform:uppercase; }
+    .close { width:25px; height:25px; border:1px solid #ffffff55; border-radius:50%; background:#ffffff0c; color:white; font-size:16px; }
+    .modal-content { margin-top:11px; color:#c1bdcc; font:10px/1.6 Arial,sans-serif; }
+    .modal-content p { margin:0 0 9px; }
+    .modal-content ul { margin:5px 0 10px; padding-left:17px; }
+    .modal-content li { margin:0 0 7px; }
+    .modal-content code { color:#afffea; font:9px/1.5 Consolas,monospace; overflow-wrap:anywhere; }
+    .modal-content pre { margin:5px 0 10px; padding:7px; white-space:pre-wrap; border:1px solid #ffffff21; border-radius:5px; background:#ffffff09; }
+    .modal-content a { color:#8feeff; }
+    .error-text { color:#ff91a5; }
+    @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; } }
+  </style>
+</head>
+<body>
+<main class="panel">
+  <div class="topline">
+    <span>v1.0.0</span>
+    <div class="top-tools">
+      <span class="online"><i class="dot" id="stateDot"></i><span id="globalStatus">Ожидается промпт</span></span>
+    </div>
+  </div>
+  <header class="header">
+    <h1><span class="title-gradient">CSV Prompt</span><br>Queue</h1>
+    <button type="button" class="help" id="helpBtn" aria-label="Help">?</button>
+  </header>
+
+  <section class="section">
+    <div class="section-title"><b>01</b><span id="aiLabel">Нейросеть</span></div>
+    <div class="select-wrap"><select id="aiSelect" aria-label="Нейросеть"><option>ChatGPT</option></select></div>
+  </section>
+
+  <section class="section">
+    <div class="section-title"><b>02</b><span id="modeLabel">Формат промпта</span></div>
+    <div class="modes">
+      <button type="button" class="mode active" data-mode="image"><span class="icon">✳</span><strong id="imageModeLabel">Текст в изображение</strong><small id="imageModeHint">Генерация изображений</small></button>
+      <button type="button" class="mode" data-mode="text"><span class="icon">〰</span><strong id="textModeLabel">Текст в текст</strong><small id="textModeHint">Генерация текста</small></button>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-title"><b>03</b><span id="sourceLabel">Файл с промптами</span></div>
+    <label class="drop" id="dropZone" for="fileInput">
+      <div class="upload-icon">↓</div>
+      <strong id="uploadTitle">Перетащите файл сюда или нажмите для выбора</strong>
+      <span id="fileHint">CSV, XLSX, TXT или JSON · TXT: один промпт на строку</span>
+      <div class="filetypes"><i>CSV</i><i>XLSX</i><i>TXT</i><i>JSON</i></div>
+      <span class="file-meta" id="fileMeta"></span>
+    </label>
+    <input id="fileInput" type="file" accept=".csv,.xlsx,.txt,.json" hidden>
+  </section>
+
+  <section class="section">
+    <div class="section-title"><b>04</b><span id="saveLabel">Куда сохранять</span></div>
+    <div class="save-box">
+      <label class="radio-row">
+        <input type="radio" name="saveMode" value="column" checked>
+        <span class="radio-copy">
+          <strong id="columnSaveLabel">Путь из столбца</strong><small id="columnSaveHint">Путь для каждого результата из строки</small>
+          <span class="column-select select-wrap"><select id="pathColumn" aria-label="Столбец с путём" disabled><option value="">Сначала загрузите файл</option></select></span>
+        </span>
+      </label>
+      <label class="radio-row">
+        <input type="radio" name="saveMode" value="folder">
+        <span class="radio-copy">
+          <strong id="folderSaveLabel">Указать папку</strong><small id="folderSaveHint">Папка внутри Downloads</small>
+          <span class="folder-input"><input id="folderPath" type="text" placeholder="Например: LED/MAX" disabled></span>
+        </span>
+      </label>
+    </div>
+  </section>
+
+  <button type="button" class="run" id="runBtn"><span>▶</span><span id="runLabel">Do Magic</span></button>
+  <div class="queue-controls" id="queueControls" hidden>
+    <button type="button" class="queue-control pause" id="pauseBtn"><span aria-hidden="true">Ⅱ</span> <span id="pauseLabel">Пауза</span></button>
+    <button type="button" class="queue-control stop" id="stopBtn"><span aria-hidden="true">■</span> <span id="stopLabel">Стоп</span></button>
+  </div>
+
+  <section class="queue-status" id="queueStatus" aria-label="Прогресс выполнения">
+    <div class="status-head"><span class="status-label" id="progressLabel">Прогресс выполнения</span><span class="status-state" id="statusState">Ожидается промпт</span></div>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="status-meta"><span id="progressCount">0 из 0 выполнено</span><span id="progressPercent">0%</span></div>
+    <div class="status-detail" id="statusDetail"></div>
+  </section>
+
+  <footer>
+    <button type="button" class="about" id="aboutBtn"><span id="aboutLabel">Обо мне</span> <span>✳</span></button>
+    <div class="language-switch" id="languageSwitch" role="group" aria-label="Язык">
+      <button type="button" id="langRu" class="active">RU</button>
+      <button type="button" id="langEn">EN</button>
+    </div>
+  </footer>
+
+  <dialog class="modal" id="modalBackdrop" aria-labelledby="modalTitle">
+    <div class="modal-head"><h2 id="modalTitle">Как подготовить файл</h2><button type="button" class="close" id="closeModal" aria-label="Закрыть">×</button></div>
+    <div class="modal-content" id="modalText"></div>
+  </dialog>
+</main>
+<script src="sidepanel.js"></script>
+<script src="ui-controls.js"></script>
+</body>
+</html>
